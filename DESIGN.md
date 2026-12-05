@@ -2,7 +2,7 @@
  
 ## Step 0: Basic calculator research
  
-I compared the calculator on my phone with the one on my aunt's phone.
+I compared the calculator on my phone, my aunt's phone and my laptop.
  
 ### Features both phones have
 - Basic math: add, subtract, multiply and divide
@@ -12,19 +12,36 @@ I compared the calculator on my phone with the one on my aunt's phone.
  
 ### Only on my phone
 - Converter: currency, length, mass, area, time, data, discount, volume, numeral system, speed, temperature and BMI
+- Clear key named "C"
+- No support for repeating `=`
  
 ### Only on my aunt's phone
 - Floating window that stays on screen while using another app
 - Sign toggle (+/-)
 - Exchange rate
+- Clear key named "AC"
  
-### Differences in naming
-- My phone's clear key is named "C"
-- My aunt's phone's clear key is named "AC"
+### Laptop calculator (Windows)
+**Standard mode**
+- Works out each step as I press the keys: `2 + 3 * 4 =` gives 20
+- `%` turns into the amount at once: `200 + 10%` shows 20, then `=` gives 220
+- Pressing `=` again repeats the last operator and right operand: `10 - 3 =` gives 7, then 4, then 1. `2 + 3 * 4 =` gives 20, then 80, then 320
+- Has `CE`
+ 
+**Scientific mode**
+- Follows BODMAS: `2 + 3 * 4 =` gives 14
+- No `%` key and no `CE` key
+- Extra keys: brackets, `x²`, square root, `x^y`, `10^x`, `n!`, `mod`, `1/x`, `|x|`, `log`, `ln`, `exp`, `π`, `e`, trigonometry, functions and memory keys (`MC`, `MR`, `M+`, `M-`, `MS`)
+ 
+### Clear keys
+- `x` (backspace) removes one digit at a time: `123` becomes `12`, then `1`
+- `CE` removes the whole number I'm typing and leaves the rest: `5 + 3` becomes `5 +`
+- `C` and `AC` clear the whole expression
+- After `=`, both `C` and `CE` clear everything
  
 ## Percentage rules
  
-I tested these on the phone and checked them against how spreadsheets and other calculators behave.
+Tested on the phone and the laptop, and checked against how spreadsheets and other calculators behave.
  
 ### Rule 1: `%` after `+` or `-`
 When `%` comes after `+` or `-`, the calculator works out the percentage of the expression before the operator next to the percentage operand to get an amount. It then adds the amount to the expression, or subtracts it from the expression.
@@ -35,7 +52,7 @@ Confirmed examples:
 - `200 + 50 + 10%` → expression before the last `+` is 250 → amount is 25 → 275
 - `200 - 50 + 10%` → expression before the last `+` is 150 → amount is 15 → 165
 - `200 * 3 + 10%` → expression before the `+` is 600 → amount is 60 → 660
-- `200 + 50 * 3 + 10%` → expression before the last `+` is 350 → amount is 35 → 385
+- `200 + 50 * 3 + 10%` → expression before the last `+` is 350 → amount is 35 → 385 (worked out by hand first, then matched the phone)
  
 ### Rule 2: `%` after `*` or `/`, or on its own
 In these cases, the calculator turns the percentage into a decimal (divides it by 100) and uses it as a normal number.
@@ -47,21 +64,31 @@ Confirmed examples:
  
 ## Order of operations
  
-The phone follows BODMAS: multiplication and division come before addition and subtraction. Operators of the same rank go left to right.
+The phone and the laptop's Scientific mode follow BODMAS: multiplication and division come before addition and subtraction. Operators of the same rank go left to right. The laptop's Standard mode does not.
  
-Evidence from the phone:
-- `2 + 3 * 4` gives 14, so multiplication goes first
-- `8 / 2 * 4` gives 16, so `*` and `/` of the same rank go left to right
-- `200 + 50 * 10%` gives 205, so the order of operations decides what happens first, and the percentage rules decide what `%` means
+Evidence:
+- `2 + 3 * 4` gives 14 on the phone and in Scientific mode, and 20 in Standard mode
+- `8 / 2 * 4` gives 16 on the phone, so `*` and `/` of the same rank go left to right
+- `200 + 50 * 10%` gives 205 on the phone, so the order of operations decides what happens first, and the percentage rules decide what `%` means
+ 
+## My decisions for Version 1
+ 
+### Percentages: contextual
+My calculator uses Rules 1 and 2 above (the phone's style) and not strict "always divide by 100".
+Reason: it matches what users expect.
+Cost: `%` needs special handling, because after `+` or `-` the program must first work out everything before that operator.
+ 
+### Order of operations: BODMAS
+Reason: it's the standard maths procedure.
+Cost: the program can't calculate as each key is pressed, so it has to read the whole expression before deciding what to work out first.
+ 
+### Repeated `=`: not in Version 1
+It goes in the Later list.
  
 ## Still to find out
-- What `C` clears and what `AC` clears
 - What the phone does when I divide by zero
-- What the phone does when I press `=` twice
 - What the phone does when I press two operators in a row (`5 + × 3`)
  
-## Decisions to make (with a one-sentence reason each)
-- Percentages: strict (`%` always means ÷100) or contextual (the phone's style) for my calculator?
-- Order of operations: BODMAS like the phone, or strictly left to right?
-- The advanced column: which features go in Version 1 and which go in Later?
+## Decisions still to make
+- The advanced column: which features go in Version 1 and which go in Later
  
