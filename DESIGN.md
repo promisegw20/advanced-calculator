@@ -85,6 +85,33 @@ Cost: the program can't calculate as each key is pressed, so it has to read the 
 ### Repeated `=`: not in Version 1
 It goes in the Later list.
  
+### Error messages
+- `5 / 0` shows "Cannot divide by zero"
+- `0 / 0` shows "Result is undefined"
+- The division is checked on its value, so `5 / (3 - 3)` gives the same message as `5 / 0`
+- The error stops the whole expression
+- After an error, only clearing works
+ 
+### Clear keys
+- `x` removes one digit at a time
+- `CE` removes the number I'm typing
+- `C` clears everything
+ 
+### Sign toggle
+Included in Version 1.
+ 
+### Interface: a web page
+Reason: it fits buttons for the clear keys and the sign toggle, and anyone with a link can use it.
+ 
+### Framework: NiceGUI
+Version 1 must be purely Python, with no JavaScript. NiceGUI lets me build the page in Python alone, and its UI is styled with Tailwind-style classes.
+Cost: the page can only run on a host that keeps a Python server alive, so free static hosts won't work.
+ 
+### Later (advanced version)
+- Floating window that stays on top of other apps
+- Repeated `=`
+- Everything else not listed above
+ 
 ## Divide by zero
  
 What the phone does:
@@ -101,6 +128,9 @@ What the phone does:
 - What the phone does when I press two operators in a row (`5 + × 3`)
  
 ## Decisions still to make
-- The error message wording for my calculator (one message for `5 / 0` and `0 / 0`, or two)
-- The advanced column: which features go in Version 1 and which go in Later
+- Whether brackets are in Version 1
+- The list of basics for Version 1 (add, subtract, multiply, divide, decimals)
+- Where the expression is stored for each user, so two people using the page don't share one
+- Which free host to deploy on
+- The names and one-sentence jobs of the calculator's pieces
  
