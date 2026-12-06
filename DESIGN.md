@@ -85,10 +85,22 @@ Cost: the program can't calculate as each key is pressed, so it has to read the 
 ### Repeated `=`: not in Version 1
 It goes in the Later list.
  
+## Divide by zero
+ 
+What the phone does:
+- Dividing by a plain 0 shows the text "can't divide by zero" and no number
+- It checks the value of the divisor, not just what was typed: `5 / (3 - 3)` gives the same message
+- The whole expression fails together: `5 / 0 * 2` stops at `5 / 0` and shows the message
+- It only checks when I press `=`, not as I type
+- After the message, the only thing that works is clearing
+- Pressing `=` again after the message lets me start another calculation and clears the message (not in Version 1, since repeated `=` is in Later)
+- `0 / 5` gives 0 on the phone and the laptop
+- `0 / 0` shows an error on both: "Result is undefined" on the laptop, "can't divide by zero" on the phone
+ 
 ## Still to find out
-- What the phone does when I divide by zero
 - What the phone does when I press two operators in a row (`5 + × 3`)
  
 ## Decisions still to make
+- The error message wording for my calculator (one message for `5 / 0` and `0 / 0`, or two)
 - The advanced column: which features go in Version 1 and which go in Later
  
