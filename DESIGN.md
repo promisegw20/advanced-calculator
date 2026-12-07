@@ -80,7 +80,7 @@ My calculator uses Rules 1 and 2 above (the phone's style) and not strict "alway
 Reason: it matches what users expect.
 Cost: `%` needs special handling, because after `+` or `-` the program must first work out everything before that operator.
  
-### Order of operations: BODMAS
+### Order of operations: BODMAS, without brackets in Version 1
 Reason: it's the standard maths procedure.
 Cost: the program can't calculate as each key is pressed, so it has to read the whole expression before deciding what to work out first.
  
@@ -90,7 +90,9 @@ It goes in the Later list.
 ### Error messages
 - `5 / 0` shows "Cannot divide by zero"
 - `0 / 0` shows "Result is undefined"
-- The division is checked on its value, so `5 / (3 - 3)` gives the same message as `5 / 0`
+- The division is checked on its value, so `200 / 0%` gives the same message as `5 / 0`, because `0%` is zero (brackets are Later, so `5 / (3 - 3)` isn't in Version 1)
+- `5 +` with nothing after it shows "Incomplete expression"
+- Other broken input (`5 * * 3`, an empty string, `*3`) shows "Invalid expression"
 - The error stops the whole expression
 - After an error, only clearing works
  
@@ -131,14 +133,28 @@ What the phone does:
 - `0 / 5` gives 0 on the phone and the laptop
 - `0 / 0` shows an error on both: "Result is undefined" on the laptop, "can't divide by zero" on the phone
  
+## The engine's contract
+- In: one text string, exactly what was typed, like `200 + 10%`. Spaces don't matter.
+- Out when it works: a number.
+- Out when it fails: it raises an error with a message. The page catches the error and shows the message.
+- Reason: a number and a message are different kinds of thing, so the page can't mix them up.
+ 
+| In | Out |
+| --- | --- |
+| `2 + 3 * 4` | 14 |
+| `5 / 0` | error: "Cannot divide by zero" |
+| `0 / 0` | error: "Result is undefined" |
+| `5 +` | error: "Incomplete expression" |
+| `5 * * 3` | error: "Invalid expression" |
+ 
+What the devices do with `5 +` followed by `=`: the laptop gives 10 (it uses 5 on both sides) and the phone gives 5 (it ignores the plus). My engine raises an error instead, so the user knows the expression wasn't finished.
+ 
 ## Still to find out
 - What the phone does when I press two operators in a row (`5 + × 3`)
 - What the phone does with `200 / 0%` (`0%` is zero, so this should count as dividing by zero)
  
 ## Decisions still to make
-- What the engine receives and returns (one text string in, an answer or an error out?)
 - The list of basics for Version 1 (add, subtract, multiply, divide, decimals)
 - Where the expression is stored for each user, so two people using the page don't share one
 - Which free host to deploy on
 - The names and one-sentence jobs of the calculator's pieces
- 
