@@ -149,6 +149,29 @@ What the phone does:
  
 What the devices do with `5 +` followed by `=`: the laptop gives 10 (it uses 5 on both sides) and the phone gives 5 (it ignores the plus). My engine raises an error instead, so the user knows the expression wasn't finished.
  
+## The engine's pieces
+ 
+Each piece does one job. The text goes through them in order.
+ 
+1. **Tokenizer:** takes a text string and gives back a list of tokens. For `10 + 4 * 2`, the tokens are `10`, `+`, `4`, `*`, `2`.
+2. **Converter:** takes the tokens and converts the operands to numbers. The operators stay as they are.
+3. *(Still to name: the job that decides what gets worked out first, so that `4 * 2` goes before `10 +`.)*
+ 
+## Numbers: Decimal
+ 
+Numbers are `Decimal`, because plain numbers are inexact and this calculator is for things like budgeting and splitting bills.
+ 
+What I tried in the Python terminal:
+- `0.1 + 0.2` gives `0.30000000000000004`
+- `Decimal("0.1") + Decimal("0.2")` gives `Decimal('0.3')`
+- `Decimal(0.1)` gives a long inexact value (`0.1000000000000000055511151231257827021181583404541015625`), so a Decimal made from text is exact and a Decimal made from a plain number isn't
+- `Decimal(5) / Decimal(0)` raises `DivisionByZero`
+- `Decimal(0) / Decimal(0)` raises `InvalidOperation` (`DivisionUndefined`)
+ 
+## Errors
+ 
+My engine raises its own errors with my own messages and doesn't let Python's errors through. The page catches them and shows the message.
+ 
 ## Still to find out
 - What the phone does when I press two operators in a row (`5 + × 3`)
 - What the phone does with `200 / 0%` (`0%` is zero, so this should count as dividing by zero)
@@ -157,4 +180,6 @@ What the devices do with `5 +` followed by `=`: the laptop gives 10 (it uses 5 o
 - The list of basics for Version 1 (add, subtract, multiply, divide, decimals)
 - Where the expression is stored for each user, so two people using the page don't share one
 - Which free host to deploy on
-- The names and one-sentence jobs of the calculator's pieces
+- The remaining pieces after the tokenizer and the converter, each with a one-sentence job
+- How to tell `0 / 0` apart from bad input, since Python raises the same kind of error (`InvalidOperation`) for both
+ 
