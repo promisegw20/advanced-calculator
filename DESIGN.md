@@ -71,6 +71,8 @@ Evidence:
 - `8 / 2 * 4` gives 16 on the phone, so `*` and `/` of the same rank go left to right
 - `200 + 50 * 10%` gives 205 on the phone, so the order of operations decides what happens first, and the percentage rules decide what `%` means
  
+Version 1 has no brackets, so my order is: multiplication and division first, then addition and subtraction.
+ 
 ## My decisions for Version 1
  
 ### Percentages: contextual
@@ -97,17 +99,22 @@ It goes in the Later list.
 - `CE` removes the number I'm typing
 - `C` clears everything
  
-### Sign toggle
-Included in Version 1.
+### Sign toggle and negative numbers
+Included in Version 1. There are no brackets in Version 1, so negative numbers come from the sign toggle.
+ 
+How the engine tells a minus from a negative sign: look at what comes right before the dash.
+- A number before it means take away: `8 - 3`, `7-2`
+- Nothing before it (the start), or an operator before it (`+`, `-`, `*`, `/`), means negative: `-3 + 8`, `5 * -3`, `5 - -3`, `9 / -3`
+- Spaces don't matter
  
 ### Interface: a web page
 Reason: it fits buttons for the clear keys and the sign toggle, and anyone with a link can use it.
  
-### Framework: NiceGUI
-Version 1 must be purely Python, with no JavaScript. NiceGUI lets me build the page in Python alone, and its UI is styled with Tailwind-style classes.
-Cost: the page can only run on a host that keeps a Python server alive, so free static hosts won't work.
+### Framework: to be decided when I build the page
+No JavaScript in Version 1. The two options are NiceGUI (pure Python, tested with a one-button page) and HTML and CSS with a small Python web framework. The engine doesn't depend on this choice, so I'm building the engine first.
  
 ### Later (advanced version)
+- Brackets
 - Floating window that stays on top of other apps
 - Repeated `=`
 - Everything else not listed above
@@ -126,9 +133,10 @@ What the phone does:
  
 ## Still to find out
 - What the phone does when I press two operators in a row (`5 + × 3`)
+- What the phone does with `200 / 0%` (`0%` is zero, so this should count as dividing by zero)
  
 ## Decisions still to make
-- Whether brackets are in Version 1
+- What the engine receives and returns (one text string in, an answer or an error out?)
 - The list of basics for Version 1 (add, subtract, multiply, divide, decimals)
 - Where the expression is stored for each user, so two people using the page don't share one
 - Which free host to deploy on
