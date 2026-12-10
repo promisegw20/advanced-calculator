@@ -1,9 +1,10 @@
 from decimal import Decimal, InvalidOperation
 
 def main():
-    print(evaluate([Decimal('2'), '*', Decimal('3'), '+', Decimal('4'), '*', Decimal('5')]))
+    print(evaluate([Decimal('5')]))
 
 def evaluate(expression):
+    duplicate_expression = expression.copy()
     operators = [
         ('/', '*'),
         ('+', '-')
@@ -11,15 +12,15 @@ def evaluate(expression):
 
     for tier in operators:
 
-        while any(i in expression for i in tier):
+        while any(i in duplicate_expression for i in tier):
 
-            for index, token in enumerate(expression):
+            for index, token in enumerate(duplicate_expression):
                 if token in tier:
                     operator_index = index
                     break
 
-            left = expression[operator_index - 1]
-            right = expression[operator_index + 1]
+            left = duplicate_expression[operator_index - 1]
+            right = duplicate_expression[operator_index + 1]
 
             if token == "/":
                 result = left / right
@@ -33,9 +34,9 @@ def evaluate(expression):
             elif token == "-":
                 result = left - right
 
-            expression[operator_index - 1 : operator_index + 2] = [result]
+            duplicate_expression[operator_index - 1 : operator_index + 2] = [result]
                 
-    return result
+    return duplicate_expression[0]
 
 
 if __name__ == "__main__":
