@@ -1,5 +1,5 @@
 def main():
-    print(tokenize("-3+8"))
+    print(tokenize("20%-5"))
 
 def tokenize(text):
     tokens = []
@@ -11,7 +11,7 @@ def tokenize(text):
             current_token += char
         elif char == "-" and current_token == "" and (not tokens or tokens[-1] in "+-*/"):
             current_token += char
-        elif char in "+-*/":
+        elif char in "+-*/%":
             if current_token:
                 tokens.append(current_token)
                 current_token = ""
