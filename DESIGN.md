@@ -104,9 +104,10 @@ It goes in the Later list.
 ### Sign toggle and negative numbers
 Included in Version 1. There are no brackets in Version 1, so negative numbers come from the sign toggle.
  
-How the engine tells a minus from a negative sign: look at what comes right before the dash.
-- A number before it means take away: `8 - 3`, `7-2`
-- Nothing before it (the start), or an operator before it (`+`, `-`, `*`, `/`), means negative: `-3 + 8`, `5 * -3`, `5 - -3`, `9 / -3`
+How the engine tells a minus from a negative sign. When I read a dash, I look at my pocket (the number I'm still building) and at the last thing on my pile (the pieces I've finished):
+- A dash is **negative** when the pocket is empty, and the pile is empty or its last item is an operator (`+`, `-`, `*`, `/`). Examples: `-3 + 8`, `5 * -3`, `5 - -3`, `9 / -3`
+- Otherwise it means **take away**. Examples: `8 - 3`, `7-2` (the pocket holds a number), `20% - 5` (the pocket is empty, but the last item on the pile is `%`)
+- `%` counts as a complete value, like a number, because it isn't waiting for anything after it
 - Spaces don't matter
  
 ### Interface: a web page
@@ -153,9 +154,47 @@ What the devices do with `5 +` followed by `=`: the laptop gives 10 (it uses 5 o
  
 Each piece does one job. The text goes through them in order.
  
-1. **Tokenizer:** takes a text string and gives back a list of tokens. For `10 + 4 * 2`, the tokens are `10`, `+`, `4`, `*`, `2`.
-2. **Converter:** takes the tokens and converts the operands to numbers. The operators stay as they are.
-3. *(Still to name: the job that decides what gets worked out first, so that `4 * 2` goes before `10 +`.)*
+1. **Tokenizer** (`engine.py`): takes a text string and gives back a list of tokens. For `10 + 4 * 2`, the tokens are `10`, `+`, `4`, `*`, `2`. *(Built and tested.)*
+2. **Converter** (`converter.py`): takes the tokens and converts the numbers to `Decimal`. The operators stay as text. *(Built and tested.)*
+3. **Evaluator** (`evaluator.py`): takes the converted list and gives back one number, working out `*` and `/` before `+` and `-`. *(Four operators and divide by zero are built and tested. The percentage rules are next.)*
+ 
+Each piece lives in its own file and knows nothing about the others. Something else will call them in order.
+ 
+### Tokenizer rules
+ 
+I read the text one character at a time. I have a pocket (a string, for the number I'm building) and a pile (a list, for finished pieces).
+1. **Digit:** add it to the pocket.
+2. **Dot:** add it to the pocket too, so `12.5` stays one number.
+3. **Negative dash:** a dash goes into the pocket when the pocket is empty, and the pile is empty or its last item is `+`, `-`, `*` or `/`. So `-3` stays one token.
+4. **Operator** (`+ - * / %`, and a dash that isn't negative): push what's in the pocket to the pile (if the pocket isn't empty), then add the operator to the pile. `%` is a piece of its own, so `20%` becomes `20` and `%`.
+5. **Space:** ignore it.
+6. **Anything else** (letters, `$`, `#`): raise a `ValueError` saying "Invalid expression" and the character.
+7. **End of text:** push what's in the pocket to the pile (if it isn't empty).
+ 
+Known behaviour: because spaces are ignored, `1 2` becomes the single token `12`. My keypad never sends that, so it's fine for Version 1.
+ 
+Tests in `test_engine.py` (all passing): with and without spaces, decimals, negative numbers (`-3 + 4`, `10 - -2 * 5`, `3 + -4`), `%` (`20%-5` gives `20`, `%`, `-`, `5`), an empty string and only spaces both give an empty list, and bad characters raise `ValueError`.
+ 
+### Converter rules
+ 
+For each token: if it is one of the five operators (`+ - * / %`), keep it as text. Otherwise build a `Decimal` from the text. If Python can't (`InvalidOperation`), raise a `ValueError` saying "Invalid expression" and the token. The check uses a list of the five operators, so only a whole token matches, and a text like `+-` doesn't.
+ 
+Tests in `test_converter.py`: `10 + 4`, `12.5 * -3`, `20 %`, and `1.2.3`, `abc` and `.` all raise `ValueError`.
+ 
+Known gap: Python also accepts `NaN` and `1e5` as numbers. The tokenizer stops letters before they get here, so it doesn't matter today.
+ 
+### Evaluator rules
+ 
+1. Work on a copy of the list, so the caller's list isn't changed.
+2. Two passes: first `*` and `/`, then `+` and `-`. In each pass, find the first operator of that group, work it out with the number on its left and the number on its right, and replace those three items with the result. Repeat until none of that group is left. Operators of the same rank go left to right.
+3. Return the one item left in the list (position 0).
+4. Division: only the division line is wrapped. `DivisionByZero` becomes "Cannot divide by zero", and `InvalidOperation` becomes "Result is undefined".
+ 
+Tests in `test_evaluator.py` (all passing): the four operators, order of operations (`10 + 4 * 2`, `8 / 2 * 4`, `10 - 4 - 3`), a single number, the original list not changed, divide by zero, and `0 / 5`.
+ 
+Known gaps, not built yet:
+- The percentage rules
+- `5 +`, `* 3` and an empty list. `* 3` is the dangerous one: position -1 wraps around to the end of the list, so it would give a wrong answer without any error.
  
 ## Numbers: Decimal
  
@@ -172,14 +211,22 @@ What I tried in the Python terminal:
  
 My engine raises its own errors with my own messages and doesn't let Python's errors through. The page catches them and shows the message.
  
+- The tokenizer raises "Invalid expression" for characters it doesn't know
+- The converter raises "Invalid expression" for text that isn't a number
+- The evaluator raises "Cannot divide by zero" and "Result is undefined"
+- Messages for bad characters and bad numbers include the piece that was wrong, for example `Invalid expression '$'`
+ 
 ## Still to find out
 - What the phone does when I press two operators in a row (`5 + × 3`)
 - What the phone does with `200 / 0%` (`0%` is zero, so this should count as dividing by zero)
  
 ## Decisions still to make
 - The list of basics for Version 1 (add, subtract, multiply, divide, decimals)
+- How the evaluator applies the percentage rules: which pass handles each rule, and how it knows the total so far for Rule 1
+- Which piece catches `5 +`, `5 * * 3`, `* 3` and an empty list, and which message each one gets ("Incomplete expression" or "Invalid expression")
+- Whether the converter should protect itself from `NaN` and `1e5`
+- How many decimal places the display shows, and which rounding mode (`ROUND_HALF_UP` makes 2.5 become 3, but the default `ROUND_HALF_EVEN` makes it 2). Round only at the end, for display.
+- The piece that runs the tokenizer, the converter and the evaluator in order
+- Which framework builds the page (NiceGUI, or HTML and CSS with a small Python framework)
 - Where the expression is stored for each user, so two people using the page don't share one
 - Which free host to deploy on
-- The remaining pieces after the tokenizer and the converter, each with a one-sentence job
-- How to tell `0 / 0` apart from bad input, since Python raises the same kind of error (`InvalidOperation`) for both
- 
