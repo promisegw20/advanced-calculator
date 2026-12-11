@@ -1,7 +1,7 @@
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, DivisionByZero
 
 def main():
-    print(evaluate([Decimal('5')]))
+    print(evaluate([Decimal('5'), '*', Decimal('-3')]))
 
 def evaluate(expression):
     duplicate_expression = expression.copy()
@@ -23,7 +23,12 @@ def evaluate(expression):
             right = duplicate_expression[operator_index + 1]
 
             if token == "/":
-                result = left / right
+                try:
+                    result = left / right
+                except DivisionByZero:
+                    raise ValueError("Cannot divide by zero")
+                except InvalidOperation:
+                    raise ValueError("Result is undefined")
 
             elif token == "*":
                 result = left * right
