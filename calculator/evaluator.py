@@ -41,8 +41,7 @@ def validate(expression):
     
 
 def evaluate(expression):
-    if not expression:
-        raise ValueError("Invalid expression")
+    validate(expression)
     
     duplicate_expression = expression.copy()
 
