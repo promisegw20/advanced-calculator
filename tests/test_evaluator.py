@@ -117,3 +117,13 @@ def test_validate_incomplete_expressions(expression):
 ])
 def test_perform_calculation(expression, expected):
     assert perform_calculation(expression) == expected
+
+@pytest.mark.parametrize("expression, expected", [
+    ([Decimal('200'), '+', Decimal('10'), '%', '+', Decimal('5'), '%'], Decimal('231')),
+    ([Decimal('200'), '*', Decimal('10'), '%', '+', Decimal('5'), '%'], Decimal('21')),
+    ([Decimal('200'), '-', Decimal('50'), '+', Decimal('10'), '%'], Decimal('165')),
+    ([Decimal('20'), '%', '-', Decimal('5')], Decimal('-4.8')),
+])
+
+def test_evaluate_percentages(expression, expected):
+    assert evaluate(expression) == expected

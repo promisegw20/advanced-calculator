@@ -1,7 +1,8 @@
 from .engine import tokenize
 from .converter import convert
-from .evaluator import evaluate, validate
+from .evaluator import evaluate
 
 
-def calculate():
-    ...
+def calculate(text):
+    return evaluate(convert(tokenize(text)))
+
