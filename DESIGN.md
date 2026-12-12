@@ -110,11 +110,14 @@ How the engine tells a minus from a negative sign. When I read a dash, I look at
 - `%` counts as a complete value, like a number, because it isn't waiting for anything after it
 - Spaces don't matter
  
+### The basics for Version 1
+Addition, subtraction, multiplication, division and percentage handling. Decimal numbers and negative numbers (through the sign toggle) work too, as described above.
+ 
 ### Interface: a web page
 Reason: it fits buttons for the clear keys and the sign toggle, and anyone with a link can use it.
  
 ### Framework: to be decided when I build the page
-No JavaScript in Version 1. The two options are NiceGUI (pure Python, tested with a one-button page) and HTML and CSS with a small Python web framework. The engine doesn't depend on this choice, so I'm building the engine first.
+No JavaScript in Version 1. The two options are NiceGUI (pure Python, tested with a one-button page) and HTML and CSS with a small Python web framework. The engine doesn't depend on this choice, so I built the engine first.
  
 ### Later (advanced version)
 - Brackets
@@ -136,7 +139,7 @@ What the phone does:
  
 ## The engine's contract
 - In: one text string, exactly what was typed, like `200 + 10%`. Spaces don't matter.
-- Out when it works: a number.
+- Out when it works: a number (a `Decimal`). The display step turns it into text for the screen.
 - Out when it fails: it raises an error with a message. The page catches the error and shows the message.
 - Reason: a number and a message are different kinds of thing, so the page can't mix them up.
  
@@ -150,15 +153,46 @@ What the phone does:
  
 What the devices do with `5 +` followed by `=`: the laptop gives 10 (it uses 5 on both sides) and the phone gives 5 (it ignores the plus). My engine raises an error instead, so the user knows the expression wasn't finished.
  
+## Project layout
+ 
+```
+advanced-calculator/
+  calculator/
+    __init__.py
+    engine.py        the tokenizer
+    converter.py     the converter
+    evaluator.py     validate, evaluate and perform_calculation
+    calculate.py     the glue
+    display.py       format_result
+  tests/
+    test_engine.py
+    test_converter.py
+    test_evaluator.py
+    test_calculate.py
+    test_display.py
+  pytest.ini
+  requirements.txt
+  README.md
+  DESIGN.md
+```
+ 
+- Tests import from the package, for example `from calculator.engine import tokenize`.
+- `calculator` has an `__init__.py` because it is a package other code imports from. `tests` doesn't need one, because nothing imports from it.
+- `pytest.ini` is tracked, because pytest needs it to find the package.
+- `.venv`, `__pycache__` and `.pytest_cache` are generated, so `.gitignore` leaves them out.
+ 
 ## The engine's pieces
  
-Each piece does one job. The text goes through them in order.
+Each piece does one job. Each lives in its own file and knows nothing about the others, except the glue, which calls them in order.
  
-1. **Tokenizer** (`engine.py`): takes a text string and gives back a list of tokens. For `10 + 4 * 2`, the tokens are `10`, `+`, `4`, `*`, `2`. *(Built and tested.)*
-2. **Converter** (`converter.py`): takes the tokens and converts the numbers to `Decimal`. The operators stay as text. *(Built and tested.)*
-3. **Evaluator** (`evaluator.py`): takes the converted list and gives back one number, working out `*` and `/` before `+` and `-`. *(Four operators and divide by zero are built and tested. The percentage rules are next.)*
+Text goes through: `tokenize`, then `convert`, then `evaluate` (which calls `validate` first). `calculate` does those three. The page then calls `format_result` on the answer.
  
-Each piece lives in its own file and knows nothing about the others. Something else will call them in order.
+1. **Tokenizer** (`engine.py`): takes a text string and gives back a list of tokens. For `10 + 4 * 2`, the tokens are `10`, `+`, `4`, `*`, `2`.
+2. **Converter** (`converter.py`): takes the tokens and converts the numbers to `Decimal`. The operators stay as text.
+3. **Validate** (`evaluator.py`): takes the converted list and checks that it has a sensible shape. It raises "Invalid expression" or "Incomplete expression", or returns nothing if the list is fine.
+4. **Evaluator** (`evaluator.py`): takes the converted list and gives back one number, applying the percentage rules and working out `*` and `/` before `+` and `-`.
+5. **Glue** (`calculate.py`): takes the text a person typed and gives back the answer.
+6. **Display** (`display.py`): takes the finished number and gives back text for the screen.
  
 ### Tokenizer rules
  
@@ -173,32 +207,84 @@ I read the text one character at a time. I have a pocket (a string, for the numb
  
 Known behaviour: because spaces are ignored, `1 2` becomes the single token `12`. My keypad never sends that, so it's fine for Version 1.
  
-Tests in `test_engine.py` (all passing): with and without spaces, decimals, negative numbers (`-3 + 4`, `10 - -2 * 5`, `3 + -4`), `%` (`20%-5` gives `20`, `%`, `-`, `5`), an empty string and only spaces both give an empty list, and bad characters raise `ValueError`.
+Tests in `tests/test_engine.py` (all passing): with and without spaces, decimals, negative numbers (`-3 + 4`, `10 - -2 * 5`, `3 + -4`, `5*-3`), `%` (`20%-5` gives `20`, `%`, `-`, `5`), an empty string and only spaces both give an empty list, and bad characters raise `ValueError`.
  
 ### Converter rules
  
 For each token: if it is one of the five operators (`+ - * / %`), keep it as text. Otherwise build a `Decimal` from the text. If Python can't (`InvalidOperation`), raise a `ValueError` saying "Invalid expression" and the token. The check uses a list of the five operators, so only a whole token matches, and a text like `+-` doesn't.
  
-Tests in `test_converter.py`: `10 + 4`, `12.5 * -3`, `20 %`, and `1.2.3`, `abc` and `.` all raise `ValueError`.
+Tests in `tests/test_converter.py` (all passing): `10 + 4`, `12.5 * -3`, `20 %`, and `1.2.3`, `abc` and `.` all raise `ValueError`.
  
-Known gap: Python also accepts `NaN` and `1e5` as numbers. The tokenizer stops letters before they get here, so it doesn't matter today.
+Known gap: Python also accepts `NaN`, `Infinity` and `1e5` as numbers. The tokenizer stops letters before they get here, so it doesn't matter today. Decision: I'm ignoring it for Version 1, and the tokenizer stays the guard.
+ 
+### Validate rules
+ 
+I walk through the list once, from left to right, and remember whether the next item must be a value. The first problem I find decides the message.
+ 
+1. An expression must not be empty.
+2. An expression must begin with a value.
+3. After a value, expect an operator or a percentage.
+4. After an operator, expect a value.
+5. `%` can only follow a value.
+6. `%` cannot follow another `%`.
+7. After `%`, expect an operator or the end of the expression.
+8. An expression that ends while a value is still expected is incomplete.
+9. Negative numbers are values, not operators. A bare `-` is not a value.
+10. The first problem wins. "Incomplete expression" is only reported when everything before the end was fine.
+ 
+Valid: `5`, `-5`, `5 + 3`, `5 * -3`, `5 - -3`, `20%`, `200 + 10%`, `20% - 5`, `5 + 3 * 2`, `5.5 + 2.5`
+ 
+Incomplete ("Incomplete expression"): `5 +`, `5 *`, `20 + 5 +`, `5 + 3 *`, `5 % +`
+ 
+Invalid ("Invalid expression"): an empty list, `* 3`, `/ 5`, `5 + * 3`, `5 * / 3`, `5 + - * 3`, `20%%`, `% 20`, `5 + %`, `5 3`, `5 * 3 2`
+ 
+Note: `5 3` and `5 * 3 2` can only reach `validate` as lists, because from text the tokenizer ignores the space and makes `5 3` into `53`.
+ 
+Tests in `tests/test_evaluator.py` (all passing) cover the valid, invalid and incomplete groups.
  
 ### Evaluator rules
  
-1. Work on a copy of the list, so the caller's list isn't changed.
-2. Two passes: first `*` and `/`, then `+` and `-`. In each pass, find the first operator of that group, work it out with the number on its left and the number on its right, and replace those three items with the result. Repeat until none of that group is left. Operators of the same rank go left to right.
-3. Return the one item left in the list (position 0).
-4. Division: only the division line is wrapped. `DivisionByZero` becomes "Cannot divide by zero", and `InvalidOperation` becomes "Result is undefined".
+1. `evaluate` calls `validate` first, so a bad shape never reaches the maths. The empty-list check lives in `validate` only.
+2. Work on a copy of the list, so the caller's list isn't changed.
+3. While a `%` is in the list, find the first one and look at the item two places before it (the operator) and the one before it (the number):
+   - If the `%` is at position 1 (nothing in front of the number), or the operator is `*` or `/` (Rule 2): replace the number and the `%` with the number divided by 100.
+   - Otherwise the operator is `+` or `-` (Rule 1): the base is the answer for everything before that operator (worked out by `perform_calculation`), the amount is the base times the number divided by 100, and the new value is the base plus or minus the amount. It replaces everything up to and including the `%`.
+   - After each change the list is shorter, so I search again from the start. That way a `%` can't be skipped, and `200 + 10% + 5%` takes the second `%` of the 220.
+4. `perform_calculation` does the rest in two passes: first `*` and `/`, then `+` and `-`. In each pass, find the first operator of that group, work it out with the number on its left and the number on its right, and replace those three items with the result. Repeat until none of that group is left. Operators of the same rank go left to right.
+5. Return the one item left in the list (position 0).
+6. Division: only the division line is wrapped. `DivisionByZero` becomes "Cannot divide by zero", and `InvalidOperation` becomes "Result is undefined".
  
-Tests in `test_evaluator.py` (all passing): the four operators, order of operations (`10 + 4 * 2`, `8 / 2 * 4`, `10 - 4 - 3`), a single number, the original list not changed, divide by zero, and `0 / 5`.
+`perform_calculation` doesn't validate. It only receives lists that `evaluate` has already checked, or the start of one.
  
-Known gaps, not built yet:
-- The percentage rules
-- `5 +`, `* 3` and an empty list. `* 3` is the dangerous one: position -1 wraps around to the end of the list, so it would give a wrong answer without any error.
+Tests in `tests/test_evaluator.py` (all passing): the four operators, order of operations (`10 + 4 * 2`, `8 / 2 * 4`, `10 - 4 - 3`), a single number, the original list not changed, divide by zero, `0 / 5`, the percentage rules (`200 + 10%`, `200 - 10%`, `200 * 10%`, `200 / 10%`, `200 + 50 + 10%`, `200 + 50 * 3 + 10%`, `20%`), and `perform_calculation` on its own.
+ 
+### Glue rules
+ 
+`calculate(text)` in `calculate.py` takes the text a person typed and returns the answer as a `Decimal`: `evaluate(convert(tokenize(text)))`.
+- It takes the text as an argument and never calls `input()`. A page can't type into `input()`, and a test can't either.
+- It has no error handling of its own. Each piece already raises my messages, so they pass straight through.
+- It doesn't call `validate`, because `evaluate` does.
+ 
+Tests in `tests/test_calculate.py` (all passing): text in and a `Decimal` out, and the error messages coming out unchanged.
+ 
+### Display rules
+ 
+`format_result(value)` in `display.py` takes a finished `Decimal` and returns text for the screen. It's its own piece, so `calculate` keeps returning exact numbers and its tests don't change. It does three jobs, in this order:
+1. Round to 8 decimal places, with school rounding (`ROUND_HALF_UP`, so an exact 5 rounds up and 2.5 becomes 3).
+2. Add `0` to the rounded number. That turns `-0` into `0`, so the screen never shows a minus sign in front of nothing.
+3. Normalize, then format as plain digits. That removes trailing zeros and the `E` notation: `20.0` becomes `20`, `0.50` becomes `0.5` and `2.00E+3` becomes `2000`.
+ 
+Rounding happens here and only here, at the end, because rounding in the middle of a calculation can change the final answer.
+ 
+Tests in `tests/test_display.py` (all passing): plain numbers stay plain, trailing zeros and `E` notation are tidied, `1 / 3` gives `0.33333333`, an exact 5 rounds up, and zero never shows a minus sign.
+ 
+Known gaps:
+- `quantize` fails on answers with more than 28 digits (for example `1E+30`), which would give a Python error instead of text on the screen.
+- An answer smaller than 8 decimal places, like `0.000000004`, shows as `0`.
  
 ## Numbers: Decimal
  
-Numbers are `Decimal`, because plain numbers are inexact and this calculator is for things like budgeting and splitting bills.
+Numbers are `Decimal`, because plain numbers are inexact and this calculator is for things like budgeting and splitting bills. A `Decimal` is always built from text, never from a plain number.
  
 What I tried in the Python terminal:
 - `0.1 + 0.2` gives `0.30000000000000004`
@@ -206,6 +292,12 @@ What I tried in the Python terminal:
 - `Decimal(0.1)` gives a long inexact value (`0.1000000000000000055511151231257827021181583404541015625`), so a Decimal made from text is exact and a Decimal made from a plain number isn't
 - `Decimal(5) / Decimal(0)` raises `DivisionByZero`
 - `Decimal(0) / Decimal(0)` raises `InvalidOperation` (`DivisionUndefined`)
+- `Decimal('2.00E+3') == Decimal('2000')` is `True`, so the `E` only changes how it's written
+- `format(Decimal('2.00E+3'), 'f')` gives `'2000'`, but `Decimal('2.00E+3').normalize()` gives `Decimal('2E+3')` and `Decimal('100').normalize()` gives `Decimal('1E+2')`, so normalize on its own isn't enough for display
+ 
+Decisions:
+- The display shows 8 decimal places, with school rounding (`ROUND_HALF_UP`), because that's what users expect.
+- The default rounding (`ROUND_HALF_EVEN`) makes 2.5 become 2.
  
 ## Errors
  
@@ -213,6 +305,7 @@ My engine raises its own errors with my own messages and doesn't let Python's er
  
 - The tokenizer raises "Invalid expression" for characters it doesn't know
 - The converter raises "Invalid expression" for text that isn't a number
+- `validate` raises "Invalid expression" or "Incomplete expression" for a bad shape
 - The evaluator raises "Cannot divide by zero" and "Result is undefined"
 - Messages for bad characters and bad numbers include the piece that was wrong, for example `Invalid expression '$'`
  
@@ -221,12 +314,10 @@ My engine raises its own errors with my own messages and doesn't let Python's er
 - What the phone does with `200 / 0%` (`0%` is zero, so this should count as dividing by zero)
  
 ## Decisions still to make
-- The list of basics for Version 1 (add, subtract, multiply, divide, decimals)
-- How the evaluator applies the percentage rules: which pass handles each rule, and how it knows the total so far for Rule 1
-- Which piece catches `5 +`, `5 * * 3`, `* 3` and an empty list, and which message each one gets ("Incomplete expression" or "Invalid expression")
-- Whether the converter should protect itself from `NaN` and `1e5`
-- How many decimal places the display shows, and which rounding mode (`ROUND_HALF_UP` makes 2.5 become 3, but the default `ROUND_HALF_EVEN` makes it 2). Round only at the end, for display.
-- The piece that runs the tokenizer, the converter and the evaluator in order
+- How the page calls the engine: import `calculate` and `format_result` separately, or one small helper that calls both
 - Which framework builds the page (NiceGUI, or HTML and CSS with a small Python framework)
 - Where the expression is stored for each user, so two people using the page don't share one
+- What the page shows after an error, and how clearing resets it
+- What to do with answers over 28 digits, where the display step fails
 - Which free host to deploy on
+ 
