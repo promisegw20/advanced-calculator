@@ -3,6 +3,39 @@ from decimal import Decimal, InvalidOperation, DivisionByZero
 def main():
     print(evaluate([Decimal('200'), '+', Decimal('10'), '%']))
 
+def validate(expression):
+    if not expression:
+        raise ValueError("Invalid expression")
+
+    expected_value = True
+
+    for index, char in enumerate(expression):
+        if isinstance(char, Decimal):
+            if expected_value:
+                expected_value = False
+            else:
+                raise ValueError("Invalid expression")
+        elif char in ['/', '*', '+', '-']:
+            if not expected_value:
+                expected_value = True
+            else:
+                raise ValueError("Invalid expression")
+        elif char == "%":
+            if not expected_value:
+                if expression[index - 1] == "%":
+                    raise ValueError("Invalid expression") 
+                    
+                else:
+                    expected_value = False
+            else:
+                raise ValueError("Invalid expression")
+        else:
+            raise ValueError("Invalid expression")
+
+    if expected_value:
+        raise ValueError("Incomplete expression")
+    
+
 def evaluate(expression):
     if not expression:
         raise ValueError("Invalid expression")
@@ -31,9 +64,6 @@ def evaluate(expression):
 
 
     return calculate(duplicate_expression)
-
-def validate(expression):
-    ...
 
 def calculate(expression):
     duplicate_expression = expression.copy()
