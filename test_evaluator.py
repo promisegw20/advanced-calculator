@@ -35,7 +35,18 @@ def test_evaluate_division_by_zero():
         evaluate([Decimal('0'), '/', Decimal('0')])
     with pytest.raises(ValueError, match="Cannot divide by zero"):
         evaluate([Decimal('5'), '/', Decimal('0'), '*', Decimal('2')])
+    with pytest.raises(ValueError, match="Invalid expression"):
+        evaluate([])
 
 def test_evaluate_zero_as_divider():
     assert evaluate([Decimal('0'), '/', Decimal('5')]) == Decimal('0')
     assert evaluate([Decimal('0'), '/', Decimal('12.5')]) == Decimal('0')
+
+def test_evaluate_with_percentage_operator():
+    assert evaluate([Decimal('200'), '+', Decimal('10'), '%']) == Decimal('220')
+    assert evaluate([Decimal('200'), '*', Decimal('10'), '%']) == Decimal('20')
+    assert evaluate([Decimal('200'), '/', Decimal('10'), '%']) == Decimal('2000')
+    assert evaluate([Decimal('200'), '-', Decimal('10'), '%']) == Decimal('180')
+    assert evaluate([Decimal('200'), '+', Decimal('50'), '+', Decimal('10'), '%']) == Decimal('275')
+    assert evaluate([Decimal('200'), '+', Decimal('50'), '*', Decimal('3'), '+', Decimal('10'), '%']) == Decimal('385')
+    assert evaluate([Decimal('20'), '%']) == Decimal('0.2')
