@@ -2,10 +2,18 @@ from nicegui import ui
 
 from calculator.calculate import calculate
 from calculator.display import format_result
-
+from calculator.engine import tokenize
 
 def pretty(text: str) -> str:
-    return text.replace('*', '×').replace('/', '÷')
+    shown = []
+
+    for index, token in enumerate(tokenize(text)):
+        if index > 0 and token.startswith('-') and len(token) > 1:
+            token = f'({token})'
+
+        shown.append(token)
+
+    return ''.join(shown).replace('*', '×').replace('/', '÷')
 
 
 @ui.page('/')
@@ -58,7 +66,16 @@ def home():
             update_display()
 
     def toggle_sign():
-        ui.notify('Sign toggle is not built yet')
+        nonlocal expression
+        if showing_error or not expression:
+            return
+        tokens = tokenize(expression)
+        last = tokens[-1]
+        if last in ['+', '-', '*', '/', '%']:
+            return
+        tokens[-1] = last[1:] if last.startswith('-') else '-' + last
+        expression = ''.join(tokens)
+        update_display()
 
     def typing(char: str):
         return lambda: add_char(char)
