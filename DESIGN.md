@@ -97,9 +97,9 @@ It goes in the Later list.
 - After an error, only clearing works
  
 ### Clear keys
-- `x` removes one digit at a time
-- `CE` removes the number I'm typing
-- `C` clears everything
+- `⌫` removes the last character I typed
+- `C` clears everything, including the line that shows what I typed
+- `CE` is not in Version 1, so it goes in the Later list
  
 ### Sign toggle and negative numbers
 Included in Version 1. There are no brackets in Version 1, so negative numbers come from the sign toggle.
@@ -110,17 +110,22 @@ How the engine tells a minus from a negative sign. When I read a dash, I look at
 - `%` counts as a complete value, like a number, because it isn't waiting for anything after it
 - Spaces don't matter
  
+On the page, the sign toggle asks the tokenizer to cut the typed text into pieces, flips the sign of the last piece if it's a number, and joins the pieces back together. It does nothing when the last piece is an operator, when nothing is typed, or after an error.
+ 
 ### The basics for Version 1
 Addition, subtraction, multiplication, division and percentage handling. Decimal numbers and negative numbers (through the sign toggle) work too, as described above.
  
 ### Interface: a web page
-Reason: it fits buttons for the clear keys and the sign toggle, and anyone with a link can use it.
+Reason: it fits buttons for the clear keys and the sign toggle, and anyone with a link can use it. Pressing a key must not reload the whole page.
  
-### Framework: to be decided when I build the page
-No JavaScript in Version 1. The two options are NiceGUI (pure Python, tested with a one-button page) and HTML and CSS with a small Python web framework. The engine doesn't depend on this choice, so I built the engine first.
+### Framework: NiceGUI, with my own CSS
+No JavaScript in Version 1, so the page is built in Python with NiceGUI, and the look comes from my own stylesheet.
+Reason: I wanted to write HTML and CSS forms, but every key press would reload the whole page. NiceGUI keeps a live connection to the server and only updates the parts that change, so the keys feel like a phone's.
+Cost: the page can only run on a host that keeps a Python server alive, so free static hosts won't work. The engine doesn't depend on this choice, so I built the engine first.
  
 ### Later (advanced version)
 - Brackets
+- `CE` (clear the number I'm typing)
 - Floating window that stays on top of other apps
 - Repeated `=`
 - Everything else not listed above
@@ -164,12 +169,15 @@ advanced-calculator/
     evaluator.py     validate, evaluate and perform_calculation
     calculate.py     the glue
     display.py       format_result
+    static/
+      style.css      the page's styles (for now)
   tests/
     test_engine.py
     test_converter.py
     test_evaluator.py
     test_calculate.py
     test_display.py
+  app.py             the page
   pytest.ini
   requirements.txt
   README.md
@@ -282,6 +290,31 @@ Known gaps:
 - `quantize` fails on answers with more than 28 digits (for example `1E+30`), which would give a Python error instead of text on the screen.
 - An answer smaller than 8 decimal places, like `0.000000004`, shows as `0`.
  
+## The page
+ 
+`app.py` builds the page with NiceGUI. It imports `calculate`, `format_result` and `tokenize` from the engine, and the engine never imports anything from the page.
+ 
+- **One page per visitor:** the page is built by a function marked `@ui.page('/')`, which NiceGUI runs again for each visitor. The typed expression and the error flag are ordinary variables inside that function, so two people using the page never share one.
+- **Layout:** a card holds the title, the screen and a grid of keys, four to a row: `C ⌫ % ÷`, `7 8 9 ×`, `4 5 6 -`, `1 2 3 +`, `+/- 0 . =`.
+- **Screen:** two lines. The top one is the expression I typed, faded. The bottom one is the answer, or the error message.
+- **Engine language and screen language:** the typed text is kept as the engine reads it (`*`, `/`, and no brackets). Only the drawing step changes it: `*` shows as `×`, `/` shows as `÷`, and a negative number that follows something else is shown in brackets, like `5×(-3)`.
+- **`=`:** runs `calculate`, then `format_result`. The answer replaces the typed text, and the typed text moves to the top line. If the engine raises a `ValueError`, its message shows on the bottom line in the error style.
+- **After an error:** only `C` works. `C` clears the screen and the error.
+- **Keys and classes:** each key has a class for its type (`number`, `operator`, `utility`, `equals`) so the stylesheet can colour them. Operators are orangered text on white, and `=` is white on orangered.
+- **Styles:** `calculator/static/style.css`, loaded with `ui.add_css`.
+ 
+Known gap: after `=`, typing a digit adds to the answer (`220` then `5` gives `2205`). The phone starts a new calculation on a digit and continues on an operator. Not fixed yet.
+ 
+## Deployment
+ 
+Plan: Render's free web service, deployed from this repository.
+- Build command: `pip install -r requirements.txt`
+- Start command: `python app.py`
+- Environment variable: `PYTHON_VERSION`, set to the version I use locally
+- `ui.run` needs `host='0.0.0.0'`, the port read from Render's `PORT` variable, and `reload=False`
+ 
+Free web services go to sleep after 15 minutes without a visitor, and the next visitor waits about a minute for it to wake up.
+ 
 ## Numbers: Decimal
  
 Numbers are `Decimal`, because plain numbers are inexact and this calculator is for things like budgeting and splitting bills. A `Decimal` is always built from text, never from a plain number.
@@ -314,10 +347,7 @@ My engine raises its own errors with my own messages and doesn't let Python's er
 - What the phone does with `200 / 0%` (`0%` is zero, so this should count as dividing by zero)
  
 ## Decisions still to make
-- How the page calls the engine: import `calculate` and `format_result` separately, or one small helper that calls both
-- Which framework builds the page (NiceGUI, or HTML and CSS with a small Python framework)
-- Where the expression is stored for each user, so two people using the page don't share one
-- What the page shows after an error, and how clearing resets it
+- What a digit does after `=`: start a new calculation, or add to the answer
 - What to do with answers over 28 digits, where the display step fails
-- Which free host to deploy on
- 
+- Whether to move `style.css` out of the `calculator` package, since the engine shouldn't know the page exists
+- Which licence the repository gets, now that it's public
