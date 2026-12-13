@@ -1,3 +1,5 @@
+import os
+
 from pathlib import Path
 
 from nicegui import ui
@@ -107,7 +109,8 @@ def home():
 
 
 ui.run(
-    reload=True,
-    uvicorn_reload_dirs='.',
-    uvicorn_reload_includes='*.py,*.css',
+    host='0.0.0.0',
+    port=int(os.environ.get('PORT', 8080)),
+    reload=False,
+    show=False
 )
