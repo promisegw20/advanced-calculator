@@ -1,8 +1,14 @@
+from pathlib import Path
+
 from nicegui import ui
 
 from calculator.calculate import calculate
 from calculator.display import format_result
 from calculator.engine import tokenize
+
+css_file = Path(__file__).parent / 'calculator' / 'static' / 'style.css'
+ui.add_css(css_file.read_text(encoding='utf-8'), shared=True)
+
 
 def pretty(text: str) -> str:
     shown = []
@@ -18,9 +24,13 @@ def pretty(text: str) -> str:
 
 @ui.page('/')
 def home():
-    ui.label('Calculator Pro')
-    history = ui.label('')
-    display = ui.label('0')
+    card = ui.column().classes('calculator')
+
+    with card:
+        ui.label('Calculator Pro').classes('header')
+        with ui.column().classes('screen'):
+            history = ui.label('').classes('history')
+            display = ui.label('0').classes('result')
 
     expression = ''
     showing_error = False
@@ -48,6 +58,7 @@ def home():
         expression = ''
         showing_error = False
         history.set_text('')
+        display.classes(remove='error')
         update_display()
 
     def show_result():
@@ -60,6 +71,7 @@ def home():
         except ValueError as error:
             history.set_text(pretty(typed))
             display.set_text(str(error))
+            display.classes('error')
             showing_error = True
         else:
             history.set_text(pretty(typed))
@@ -81,16 +93,21 @@ def home():
         return lambda: add_char(char)
 
     keys = [
-        ('C', clear_all), ('⌫', delete_last), ('%', typing('%')), ('÷', typing('/')),
-        ('7', typing('7')), ('8', typing('8')), ('9', typing('9')), ('×', typing('*')),
-        ('4', typing('4')), ('5', typing('5')), ('6', typing('6')), ('-', typing('-')),
-        ('1', typing('1')), ('2', typing('2')), ('3', typing('3')), ('+', typing('+')),
-        ('+/-', toggle_sign), ('0', typing('0')), ('.', typing('.')), ('=', show_result),
+        ('C', clear_all, 'utility'), ('⌫', delete_last, 'utility'), ('%', typing('%'), 'operator'), ('÷', typing('/'), 'operator'),
+        ('7', typing('7'), 'number'), ('8', typing('8'), 'number'), ('9', typing('9'), 'number'), ('×', typing('*'), 'operator'),
+        ('4', typing('4'), 'number'), ('5', typing('5'), 'number'), ('6', typing('6'), 'number'), ('-', typing('-'), 'operator'),
+        ('1', typing('1'), 'number'), ('2', typing('2'), 'number'), ('3', typing('3'), 'number'), ('+', typing('+'), 'operator'),
+        ('+/-', toggle_sign, 'utility'), ('0', typing('0'), 'number'), ('.', typing('.'), 'number'), ('=', show_result, 'equals'),
     ]
 
-    with ui.grid(columns=4):
-        for label, action in keys:
-            ui.button(label, on_click=action)
+    with card:
+        with ui.grid(columns=4).classes('keypad'):
+            for label, action, style in keys:
+                ui.button(label, on_click=action).classes(f'calculator-key {style}')
 
 
-ui.run()
+ui.run(
+    reload=True,
+    uvicorn_reload_dirs='.',
+    uvicorn_reload_includes='*.py,*.css',
+)
