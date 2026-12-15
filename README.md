@@ -81,3 +81,12 @@ Brackets, a `CE` key, repeated `=`, scientific functions, and a floating window.
 ## Built with
  
 Python, the `decimal` module, NiceGUI and pytest.
+
+
+## Developer's Note
+
+This calculator was built with Python for its calculation logic and NiceGUI for its user interface.
+
+I chose NiceGUI because I wanted to build a functional, interactive frontend while keeping the project within Python, a language I was already comfortable with. At the time, I hadn't learned JavaScript, and NiceGUI allowed me to focus on building and completing the application without making that a prerequisite.
+
+The application is hosted on Render's free tier. **Please note:** the service automatically sleeps after a period of inactivity. If you visit after it has been idle, the first request may take a little longer while the application starts up again. Subsequent requests should be faster.
